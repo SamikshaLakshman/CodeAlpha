@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URL Shortener — CodeAlpha</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .container { max-width: 600px; width: 90%; padding: 2rem; }
+    h1 { font-size: 2rem; margin-bottom: 0.5rem; color: #38bdf8; }
+    p.sub { color: #94a3b8; margin-bottom: 2rem; }
+    .input-group { display: flex; gap: 0.5rem; margin-bottom: 2rem; }
+    input { flex: 1; padding: 0.75rem 1rem; border: 1px solid #334155; border-radius: 8px; background: #1e293b; color: #e2e8f0; font-size: 1rem; }
+    button { padding: 0.75rem 1.5rem; border: none; border-radius: 8px; background: #2563eb; color: white; font-size: 1rem; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    .result { background: #1e293b; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; display: none; }
+    .result a { color: #38bdf8; word-break: break-all; }
+    .history { margin-top: 1rem; }
+    .history-item { background: #1e293b; padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; }
+    .history-item a { color: #38bdf8; text-decoration: none; font-size: 0.9rem; }
+    .history-item small { color: #64748b; }
+    .error { color: #f87171; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔗 URL Shortener</h1>
+    <p class="sub">Paste a long URL and get a short link instantly.</p>
+    <div class="input-group">
+      <input type="url" id="urlInput" placeholder="https://example.com/very-long-url" />
+      <button onclick="shortenUrl()">Shorten</button>
+    </div>
+    <div id="error" class="error"></div>
+    <div id="result" class="result">
+      <p>Short URL: <a id="shortUrl" href="#" target="_blank"></a></p>
+    </div>
+    <div class="history" id="history"></div>
+  </div>
+  <script>
+    async function shortenUrl() {
+      const input = document.getElementById("urlInput");
+      const errorEl = document.getElementById("error");
+      const resultEl = document.getElementById("result");
+      const shortUrlEl = document.getElementById("shortUrl");
+      errorEl.textContent = "";
+      resultEl.style.display = "none";
+
+      try {
+        const res = await fetch("/api/url/shorten", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ longUrl: input.value }),
+        });
+        const data = await res.json();
+        if (data.error) { errorEl.textContent = data.error; return; }
+        shortUrlEl.href = data.shortUrl;
+        shortUrlEl.textContent = data.shortUrl;
+        resultEl.style.display = "block";
+        input.value = "";
+        loadHistory();
+      } catch (e) { errorEl.textContent = "Something went wrong."; }
+    }
+
+    async function loadHistory() {
+      try {
+        const res = await fetch("/api/url/all");
+        const urls = await res.json();
+        const el = document.getElementById("history");
+        el.innerHTML = urls.map(u =>
+          `<div class="history-item">
+            <a href="/${u.shortCode}" target="_blank">${window.location.origin}/${u.shortCode}</a>
+            <small>${u.clicks} clicks</small>
+          </div>`
+        ).join("");
+      } catch (e) {}
+    }
+    loadHistory();
+  </script>
+</body>
+</html>
